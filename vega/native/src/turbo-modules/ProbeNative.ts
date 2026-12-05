@@ -28,6 +28,9 @@ export interface ProbeNative extends KeplerTurboModule {
   /** Starts the receiver: mDNS and the AirPlay server. debug adds the probe's diagnostics
    *  (:7000 status server, SSDP placeholder, :7100 ingest, fMP4 queues for readVideo/readAudio). */
   startReceiver: (deviceName: string, debug: boolean) => string;
+  /** Hides the receiver (mDNS and SSDP goodbyes), then ends this process about 1.5 s later, so
+   *  the app relaunches it and starts it again, e.g. under a new name. */
+  restart: () => void;
 }
 
 export default TurboModuleRegistry.getEnforcing<ProbeNative>('ProbeNative');

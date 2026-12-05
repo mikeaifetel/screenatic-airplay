@@ -5,7 +5,10 @@
 //   HeadlessEntryPointRegistry.registerHeadlessEntryPoint('<pkg>.service::onStartService', () => onStartService)
 //
 // The app (UI process) connects to CONTROL_ADDR (ScreenaticIpc) and sends request lines:
-//   start <debug 0|1> <device name>   start the receiver (mDNS, AirPlay, DLNA)
+//   start <debug 0|1> <device name>   start the receiver (mDNS, AirPlay, DLNA); an empty name
+//                                     means the default, "Screenatic TV" + 4 hex digits
+//   rename                            say goodbye and end this process: the app relaunches the
+//                                     service and starts it again with its new name
 //   ready                             the app's player is connected to the media socket
 //   appstate active|background        the app's AppState
 //   setPlayback <csv>                 ProbeNative.setPlayback (URL mode / DLNA progress)
@@ -70,6 +73,8 @@ function handle(line: string) {
         visible = false;
         console.log(`AirPlay core: ${ProbeNative.startReceiver(name, debug)}`);
       }
+    } else if (cmd === 'rename') {
+      ProbeNative.restart();
     } else if (cmd === 'ready') {
       uiReady = true;
     } else if (cmd === 'appstate') {

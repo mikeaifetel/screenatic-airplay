@@ -26,6 +26,7 @@ public:
   std::string msseAttach(std::string windowHandle) override;
   std::string airplayStart(std::string deviceName) override;
   std::string startReceiver(std::string deviceName, bool debug) override;
+  void restart() override;
 
 private:
   std::shared_ptr<Probe> probe_;

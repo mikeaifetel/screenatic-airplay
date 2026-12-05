@@ -20,6 +20,7 @@ void ProbeNativeSpec::aggregateMethods(MethodAggregator<KeplerTurboModule>& meth
   methodAggregator.addMethod("msseAttach", &ProbeNativeSpec::msseAttach);
   methodAggregator.addMethod("airplayStart", &ProbeNativeSpec::airplayStart);
   methodAggregator.addMethod("startReceiver", &ProbeNativeSpec::startReceiver);
+  methodAggregator.addMethod("restart", &ProbeNativeSpec::restart);
 }
 
 } // namespace ProbeNativeTurboModule

@@ -172,13 +172,19 @@ public:
     std::lock_guard<std::mutex> g(startMu_);
     if (running_) return status();
     debug_ = debug;
-    name_ = deviceName.empty() ? "Screenatic TV" : deviceName;
     deviceId_ = persistentDeviceId();
-    // Several TVs on one network: "Screenatic TV 3F2A", the last 4 hex digits of this TV's
-    // AirPlay device id (random at first launch, then kept in /data).
-    std::string hex;
-    for (char c : deviceId_) if (c != ':') hex += c;
-    if (hex.size() >= 4) name_ += " " + hex.substr(hex.size() - 4);
+    // No name: the default. Several TVs on one network: "Screenatic TV 3F2A", the last 4 hex
+    // digits of this TV's AirPlay device id (random at first launch, then kept in /data).
+    // A name (set by the user in the app) is used as it is, minus dots (they split DNS labels).
+    if (deviceName.empty()) {
+      name_ = "Screenatic TV";
+      std::string hex;
+      for (char c : deviceId_) if (c != ':') hex += c;
+      if (hex.size() >= 4) name_ += " " + hex.substr(hex.size() - 4);
+    } else {
+      name_ = deviceName;
+      for (char& c : name_) if (c == '.' || static_cast<unsigned char>(c) < 0x20) c = ' ';
+    }
     lan_ = findLan();
     log(lan_.ok ? "LAN " + lan_.ifname + " " + ipStr(lan_.ip) : "no private IPv4 interface found");
     running_ = true;
@@ -1106,6 +1112,16 @@ std::string ProbeNative::airplayStart(std::string deviceName) {
   return airplay_->start(deviceName, probe_->deviceId(), probe_->lanIp(), probe_->debug());
 }
 void ProbeNative::stop() { probe_->stop(); }
+
+void ProbeNative::restart() {
+  // Goodbyes first, so senders drop the old name at once instead of when their cache expires:
+  // the mDNS and SSDP loops send them within 0.5 s of hiding.
+  probe_->report("app", "{\"state\":\"background\"}");
+  std::thread([] {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    _exit(0);
+  }).detach();
+}
 
 void ProbeNative::report(std::string section, std::string json) { probe_->report(section, json); }
 

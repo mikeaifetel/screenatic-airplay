@@ -3,6 +3,8 @@ package com.screenatic.airplay
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 
 /**
@@ -16,6 +18,7 @@ internal class AirPlayAdvertiser(context: Context) {
 
     private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val listeners = mutableListOf<NsdManager.RegistrationListener>()
+    private val handler = Handler(Looper.getMainLooper())
 
     fun register(
         deviceName: String,
@@ -30,14 +33,21 @@ internal class AirPlayAdvertiser(context: Context) {
         publish("${deviceId.replace(":", "")}@$deviceName", "_raop._tcp", raopPort, raopTxt)
     }
 
+    @Synchronized
     fun unregister() {
         listeners.forEach { runCatching { nsd.unregisterService(it) } }
         listeners.clear()
     }
 
-    private fun publish(name: String, type: String, port: Int, txt: Map<String, String>) {
+    /**
+     * A name the system refuses (e.g. the user named the receiver after the TV itself, which the
+     * TV already uses for its own services) is retried as "name (2)", "name (3)", as DNS-SD does.
+     * Android 14's NsdService logs such a conflict without calling either callback, so a
+     * registration that hasn't completed after [RETRY_MS] counts as failed too.
+     */
+    private fun publish(name: String, type: String, port: Int, txt: Map<String, String>, attempt: Int = 1) {
         val info = NsdServiceInfo().apply {
-            serviceName = name
+            serviceName = if (attempt == 1) name else "$name ($attempt)"
             serviceType = type
             setPort(port)
             txt.forEach { (k, v) ->
@@ -45,18 +55,36 @@ internal class AirPlayAdvertiser(context: Context) {
             }
         }
         val listener = object : NsdManager.RegistrationListener {
+            @Volatile var done = false
             override fun onServiceRegistered(info: NsdServiceInfo) {
+                done = true
                 Log.i(TAG, "registered ${info.serviceName} $type")
             }
             override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) {
-                Log.e(TAG, "register $type failed: $code")
+                done = true
+                Log.e(TAG, "register ${info.serviceName} $type failed: $code")
+                retry(this)
+            }
+            fun retry(self: NsdManager.RegistrationListener) = synchronized(this@AirPlayAdvertiser) {
+                if (attempt < MAX_ATTEMPTS && listeners.remove(self)) publish(name, type, port, txt, attempt + 1)
             }
             override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
             override fun onUnregistrationFailed(info: NsdServiceInfo, code: Int) = Unit
         }
-        listeners += listener
+        synchronized(this) { listeners += listener }
         nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+        handler.postDelayed({
+            if (!listener.done && synchronized(this) { listener in listeners }) {
+                Log.w(TAG, "register ${info.serviceName} $type: no answer, trying another name")
+                runCatching { nsd.unregisterService(listener) }
+                listener.retry(listener)
+            }
+        }, RETRY_MS)
     }
 
-    private companion object { const val TAG = "AirPlayAdvertiser" }
+    private companion object {
+        const val TAG = "AirPlayAdvertiser"
+        const val MAX_ATTEMPTS = 3
+        const val RETRY_MS = 3_000L
+    }
 }

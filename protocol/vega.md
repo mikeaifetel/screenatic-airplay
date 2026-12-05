@@ -39,7 +39,8 @@ Requests:
 
 | Line | Meaning |
 |---|---|
-| `start <0\|1> <device name>` | start the receiver (mDNS, AirPlay, DLNA); 1 = debug (diagnostics server on :7000). Ignored if already running, except that it ends a `stop` |
+| `start <0\|1> <device name>` | start the receiver (mDNS, AirPlay, DLNA); 1 = debug (diagnostics server on :7000). An empty name means the default, `Screenatic TV` + the last 4 hex digits of the device id; any other name is used as it is (dots become spaces). Ignored if already running, except that it ends a `stop` |
+| `rename` | the app has a new name: the core says goodbye (mDNS, SSDP) and ends its process about 1.5 s later; the app relaunches the service and sends `start` with the new name |
 | `ready` | the app's player is connected to the media socket |
 | `appstate active\|background` | the app's AppState |
 | `setPlayback <csv>` | playback state for the sender: `duration,position,rate,ready,buffering,ended,failed,source,closed` (seconds; flags 0/1; source `airplay` or `dlna`) |
