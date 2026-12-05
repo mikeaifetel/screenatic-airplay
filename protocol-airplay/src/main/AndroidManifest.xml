@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- The AirPlay core runs in its own process; the app binds it (RemoteReceiverEngine). -->
+        <service
+            android:name="com.screenatic.airplay.AirPlayService"
+            android:exported="false"
+            android:process=":airplay" />
+    </application>
+</manifest>
