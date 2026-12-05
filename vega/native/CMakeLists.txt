@@ -45,7 +45,7 @@ set(SOURCES
     kepler/turbo-modules/ProbeNative.cpp
     kepler/turbo-modules/AirPlayTest.cpp
     kepler/turbo-modules/Fmp4Muxer.cpp
-    kepler/turbo-modules/MssePlayer.cpp
+    kepler/turbo-modules/RemoteMssePlayer.cpp
     kepler/turbo-modules/DlnaRenderer.cpp
     ${AIRPLAY_CPP}/airplay_server.cpp
     kepler/AutoLinkInit.cpp
